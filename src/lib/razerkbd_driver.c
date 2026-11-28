@@ -1726,7 +1726,17 @@ ssize_t razer_attr_write_matrix_custom_frame(IOUSBDeviceInterface **usb_dev, con
             report = razer_chroma_standard_matrix_set_custom_frame(row_id, start_col, stop_col, (unsigned char *)&buf[offset]);
             break;
         }
-        razer_send_payload(usb_dev, &report);
+        // Matrix frames are fire-and-forget for devices which support it: the
+        // response only carries a status code we don't act upon, and waiting
+        // for it doubles the time each row takes to reach the keyboard. This
+        // matters for software rendered effects which update many rows per
+        // second.
+        if (product == USB_DEVICE_ID_RAZER_ORNATA_CHROMA_V2) {
+            report.crc = razer_calculate_crc(&report);
+            razer_send_control_msg(usb_dev, &report, 0x02);
+        } else {
+            razer_send_payload(usb_dev, &report);
+        }
 
         // *3 as its 3 bytes per col (RGB)
         offset += row_length;
